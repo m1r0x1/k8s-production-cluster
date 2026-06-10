@@ -1,0 +1,72 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sample-app-rules
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: sample-app.availability
+      rules:
+        - alert: SampleAppDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="prod", deployment="sample-app"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "sample-app has no available replicas"
+            description: "Deployment prod/sample-app has had 0 available replicas for 2 minutes."
+        - alert: SampleAppReplicasMismatch
+          expr: |
+            kube_deployment_spec_replicas{namespace="prod", deployment="sample-app"}
+              >
+            kube_deployment_status_replicas_available{namespace="prod", deployment="sample-app"}
+          for: 15m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "sample-app replicas mismatch"
+            description: "prod/sample-app has fewer available replicas than desired for 15 minutes."
+        - alert: SampleAppPodCrashLooping
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="prod", pod=~"sample-app-.*"}[15m]) > 3
+          for: 5m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "Pod {{ $labels.pod }} is crash looping"
+            description: "Container {{ $labels.container }} in {{ $labels.pod }} restarted more than 3 times in 15m."
+    - name: sample-app.saturation
+      rules:
+        - alert: SampleAppHighCPU
+          expr: |
+            sum(rate(container_cpu_usage_seconds_total{namespace="prod", pod=~"sample-app-.*", container!=""}[5m]))
+              /
+            sum(kube_pod_container_resource_limits{namespace="prod", pod=~"sample-app-.*", resource="cpu"})
+              > 0.85
+          for: 10m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "sample-app CPU usage above 85% of limits"
+            description: "Aggregate CPU usage of prod/sample-app exceeded 85% of limits for 10 minutes — HPA may be at maxReplicas."
+        - alert: SampleAppHighMemory
+          expr: |
+            sum(container_memory_working_set_bytes{namespace="prod", pod=~"sample-app-.*", container!=""})
+              /
+            sum(kube_pod_container_resource_limits{namespace="prod", pod=~"sample-app-.*", resource="memory"})
+              > 0.9
+          for: 10m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "sample-app memory usage above 90% of limits"
+            description: "prod/sample-app working set exceeded 90% of memory limits — OOMKill risk."

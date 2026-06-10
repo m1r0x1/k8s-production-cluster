@@ -1,0 +1,46 @@
+---
+# Primary service used by the Ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-app
+  namespace: prod
+  labels:
+    app.kubernetes.io/name: sample-app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: sample-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+    - name: metrics
+      port: 9113
+      targetPort: metrics
+      protocol: TCP
+---
+# LoadBalancer variant — used in cloud environments where the app must be
+# exposed directly (e.g. behind an external L4 LB instead of the Ingress).
+# On kind this stays in Pending unless cloud-provider-kind / MetalLB is installed.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-app-lb
+  namespace: prod
+  labels:
+    app.kubernetes.io/name: sample-app
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: nlb
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: sample-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
